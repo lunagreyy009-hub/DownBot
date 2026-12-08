@@ -697,9 +697,33 @@ def baixar_video(url, pasta_temp):
         ),
     }
 
-    with yt_dlp.YoutubeDL(ydl_options) as ydl:
-        info = ydl.extract_info(url, download=True)
-        filename = ydl.prepare_filename(info)
+    # Usa a sessão do Instagram também no yt-dlp (evita 429 em pedidos anónimos).
+    cookie_path = None
+    sessionid = (os.getenv("INSTAGRAM_SESSIONID") or "").strip()
+    if sessionid and "instagram.com" in url:
+        cookie_path = os.path.join(pasta_temp, "yt-dlp-cookies.txt")
+        with open(cookie_path, "w") as f:
+            f.write("# Netscape HTTP Cookie File\n")
+            f.write(f".instagram.com\tTRUE\t/\tTRUE\t2147483647\tsessionid\t{sessionid}\n")
+        os.chmod(cookie_path, 0o600)
+        ydl_options["cookiefile"] = cookie_path
+
+    try:
+        # Repete com espera crescente quando houver limite de pedidos (429).
+        for tentativa in range(3):
+            try:
+                with yt_dlp.YoutubeDL(ydl_options) as ydl:
+                    info = ydl.extract_info(url, download=True)
+                    filename = ydl.prepare_filename(info)
+                break
+            except yt_dlp.utils.DownloadError as e:
+                if "429" in str(e) and tentativa < 2:
+                    time.sleep(5 * (tentativa + 1))
+                    continue
+                raise
+    finally:
+        if cookie_path and os.path.exists(cookie_path):
+            os.remove(cookie_path)
 
     legenda = info.get("description") or info.get("title") or ""
 
