@@ -48,7 +48,16 @@ from google import genai
 # =========================================================
 
 TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
+def _ler_admin_id():
+    # Aceita ADMIN_ID ou ID_ADMIN (nome usado no Railway).
+    for nome in ("ADMIN_ID", "ID_ADMIN"):
+        valor = (os.getenv(nome) or "").strip()
+        if valor.lstrip("-").isdigit():
+            return int(valor)
+    return 0
+
+
+ADMIN_ID = _ler_admin_id()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 gemini_client = (
